@@ -1,0 +1,14 @@
+{
+  "name": "لمسة للعطور",
+  "short_name": "لمسة",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EDF1EE",
+  "theme_color": "#0E6B66",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

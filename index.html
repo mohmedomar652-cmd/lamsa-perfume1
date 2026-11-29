@@ -1,5 +1,11 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>لمسة للعطور</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0E6B66">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="لمسة">
+
 <meta name="claude:viewport-fit-sides" content="cover">
 <style id="invcss">
 :root{--paper:#ffffff;--paper-ink:#1b2220;--paper-line:#c9d1cd;--paper-mute:#5b6763;--paper-tint:#f1f4f2}
@@ -870,14 +876,23 @@ function openBuyEdit(id){
 }
 
 /* ---------- oils price list (separate from stock; quantity edited by hand) ---------- */
+var oilQ='';
+function oilsSorted(){return (S.oils||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')})}
+function oilsList(){
+  var q=pnorm(oilQ.trim()),list=oilsSorted().filter(function(o){return !q||pnorm(o.name||'').indexOf(q)===0});
+  if(!(S.oils||[]).length)return '<div class="panel empty"><p>لسه مفيش زيوت. ابدأ بإضافة أول زيت.</p></div>';
+  if(!list.length)return '<div class="panel chart-empty">مفيش زيت بيبدأ بالحروف دي</div>';
+  return '<div class="panel list">'+list.map(function(o){
+    return '<button class="row" data-oa="edit" data-id="'+o.id+'"><span class="t">'+esc(o.name)+'</span><span class="a">'+fmt(o.qty)+' جم</span><span class="s">سعر البيع '+fmt(o.price)+' للجرام</span></button>';
+  }).join('')+'</div>';
+}
 function vOils(){
-  var list=(S.oils||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
+  var list=oilsSorted();
   var v=list.reduce(function(a,o){return a+num(o.qty)*num(o.price)},0);
   return '<button class="btn primary big" data-oa="new">+ زيت جديد</button>'+
     '<section class="panel head"><div><span class="lbl">قيمة الزيوت بسعر البيع</span><b class="big">'+money(v)+'</b></div><div class="mini">'+list.length+' زيت<br><button class="chip" data-sv="oilcost" style="margin-top:6px">قيمة التكلفة</button></div></section>'+
-    (list.length?'<div class="panel list">'+list.map(function(o){
-      return '<button class="row" data-oa="edit" data-id="'+o.id+'"><span class="t">'+esc(o.name)+'</span><span class="a">'+fmt(o.qty)+' جم</span><span class="s">سعر البيع '+fmt(o.price)+' للجرام</span></button>';
-    }).join('')+'</div>':'<div class="panel empty"><p>لسه مفيش زيوت. ابدأ بإضافة أول زيت.</p></div>')+
+    '<div class="tools"><input id="osq" type="search" placeholder="ابحث بأول حروف اسم الزيت" value="'+esc(oilQ)+'" aria-label="بحث في الزيوت" autocomplete="off"></div>'+
+    '<div id="olist">'+oilsList()+'</div>'+
     '<p class="note">القايمة دي منفصلة عن المخزن، والبرنامج مش بيخصم منها تلقائي. عدّل الكمية بنفسك لما تأخد جرامات.</p>';
 }
 function saveOil(obj){put('oils',obj)}
@@ -896,6 +911,10 @@ function openOil(id){
     var d=$('#odel');if(d)d.addEventListener('click',function(e){arm(e.currentTarget,function(){del('oils',o.id);closeSheet();toast('تم حذف الزيت')})});
   });
 }
+document.addEventListener('input',function(e){
+  if(e.target.id!=='osq')return;
+  oilQ=e.target.value;var ol=document.getElementById('olist');if(ol)ol.innerHTML=oilsList();
+});
 document.addEventListener('click',function(e){
   var sv=e.target.closest&&e.target.closest('[data-sv]');
   if(sv&&sv.dataset.sv==='oilcost'){sheet('قيمة الزيوت بسعر التكلفة','<div class="panel head"><div><span class="lbl">إجمالي تكلفة الجرامات الموجودة</span><b class="big">'+money((S.oils||[]).reduce(function(a,o){return a+num(o.qty)*num(o.cost)},0))+'</b></div></div><p class="note">للمراجعة الشخصية بس.</p>');return}
@@ -1970,4 +1989,5 @@ init();
 })();
 </script>
 
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});}</script>
 </body></html>

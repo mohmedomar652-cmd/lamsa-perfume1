@@ -162,7 +162,7 @@ main{display:grid;gap:14px;padding-block:6px 8px;min-width:0}
 .calc-keys .ckop{font-weight:800}
 .calc-keys .ckeq{grid-column:span 2}
 .calc-keys .ck0{grid-column:span 2}
-.sugg{display:grid;gap:4px}.sgbtn{text-align:start;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font-weight:600}
+.sugg{display:grid;gap:4px}.sgprice{font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap}.sgbtn{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:start;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font-weight:600}
 .scrim{position:fixed;inset:0;background:rgba(5,12,10,.55);z-index:30}
 .sheet{position:fixed;inset-inline:0;bottom:0;margin-inline:auto;width:100%;max-width:720px;max-height:92dvh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;z-index:31;border:1px solid var(--line);border-bottom:0}
 .sheet-h{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;
@@ -595,7 +595,7 @@ function suggHTML(q,pre,i){
   var t=pnorm(String(q||'').trim());
   if(!t)return '';
   var list=S.items.filter(function(it){return pnorm(it.name||'').indexOf(t)===0&&iLabel(it)!==String(q).trim()}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')}).slice(0,6);
-  return list.map(function(it){return '<button type="button" class="sgbtn" data-pick="'+it.id+'" data-pi="'+i+'" data-pre="'+pre+'">'+esc(iLabel(it))+'</button>'}).join('');
+  return list.map(function(it){var pr=pre==='s'?'<span class="sgprice">'+fmt(sellPrice(it))+' '+esc(cfg().cur)+'</span>':'';return '<button type="button" class="sgbtn" data-pick="'+it.id+'" data-pi="'+i+'" data-pre="'+pre+'"><span class="sgname">'+esc(iLabel(it))+'</span>'+pr+'</button>'}).join('');
 }
 function openSale(ed){
   var L=ed?(ed.lines||[]).map(function(l){return {itemId:l.itemId||'',name:l.name||'',qty:String(l.qty),price:String(l.price)}}):[{itemId:'',name:'',qty:'1',price:''}];

@@ -1851,7 +1851,7 @@ function invText(kind,x){
 }
 function openInvoice(kind,id){
   var x=(kind==='sale'?S.sales:S.repairs).find(function(v){return v.id===id});if(!x)return;
-  sheet(kind==='sale'?'فاتورة بيع':'فاتورة صيانة','<div class="inv-wrap">'+(kind==='sale'?saleInv(x):repairInv(x))+'</div><div class="acts2">'+(dlcap?'<button class="btn primary" data-act="save-inv">حفظ الفاتورة للطباعة</button>':'')+'<button class="btn" data-act="copy-inv">نسخ نص الفاتورة</button></div>'+(kind==='sale'?'<button class="btn" data-act="edit-sale" data-id="'+x.id+'">تعديل الفاتورة</button>':'')+(dlcap?'<p class="note">احفظ الملف ثم افتحه من المتصفح، وستظهر شاشة الطباعة تلقائياً.</p>':'')+(kind==='sale'?'<button class="btn" data-act="new-return" data-id="'+x.id+'">مرتجع من هذه الفاتورة</button><button class="btn danger" id="sdel">حذف الفاتورة وإرجاع الكميات للمخزن</button>':'<button class="btn" data-act="edit-repair" data-id="'+x.id+'">تعديل بيانات الصيانة</button>'),function(){
+  sheet(kind==='sale'?'فاتورة بيع':'فاتورة صيانة','<div class="inv-wrap">'+(kind==='sale'?saleInv(x):repairInv(x))+'</div><div class="acts2">'+(dlcap?'<button class="btn primary" data-act="save-inv">حفظ الفاتورة للطباعة</button>':'')+'<button class="btn" data-act="copy-inv">نسخ نص الفاتورة</button>'+(kind==='sale'?'<button class="btn primary" data-act="share-inv">مشاركة (واتساب / فيسبوك)</button>':'')+'</div>'+(kind==='sale'?'<button class="btn" data-act="edit-sale" data-id="'+x.id+'">تعديل الفاتورة</button>':'')+(dlcap?'<p class="note">احفظ الملف ثم افتحه من المتصفح، وستظهر شاشة الطباعة تلقائياً.</p>':'')+(kind==='sale'?'<button class="btn" data-act="new-return" data-id="'+x.id+'">مرتجع من هذه الفاتورة</button><button class="btn danger" id="sdel">حذف الفاتورة وإرجاع الكميات للمخزن</button>':'<button class="btn" data-act="edit-repair" data-id="'+x.id+'">تعديل بيانات الصيانة</button>'),function(){
     curInv={kind:kind,id:id};
     var d=$('#sdel');if(d)d.addEventListener('click',function(e){arm(e.currentTarget,function(){
       if(S.returns.some(function(r){return r.saleId===x.id})){toast('احذف المرتجعات المرتبطة بالفاتورة أولاً');return}
@@ -1866,6 +1866,11 @@ function invFile(inner,title,pg){
   return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>'+css+
     'body{margin:0;padding:16px;background:#eef1ee}.inv{max-width:560px;margin:0 auto}.inv.wide{max-width:760px}.bar{max-width:560px;margin:0 auto 12px;text-align:center}.bar button{font:600 16px "IBM Plex Sans Arabic",Tahoma,sans-serif;padding:10px 24px;border-radius:10px;border:0;background:#0e6b66;color:#fff}@page{size:'+(pg||'A5')+';margin:8mm}@media print{body{background:#fff;padding:0}.bar{display:none}.inv{max-width:none;padding:0}}'+
     '</style></head><body><div class="bar"><button onclick="print()">طباعة</button></div>'+inner+'<script>addEventListener("load",function(){setTimeout(function(){print()},600)})<\/script></body></html>';
+}
+function shareInv(x){
+  var t=invText('sale',x),title='فاتورة بيع '+(x.no||'');
+  if(navigator.share){navigator.share({title:title,text:t}).catch(function(err){if(!err||err.name!=='AbortError')copyText(t)})}
+  else copyText(t);
 }
 async function saveInv(){
   if(!curInv||!dlcap)return;
@@ -1975,6 +1980,7 @@ document.addEventListener('click',function(e){
   else if(a==='po')openPO();
   else if(a==='perf-del')openPerfDel(d.id);
   else if(a==='save-inv')saveInv();
+  else if(a==='share-inv'&&curInv){var sx=docOf(curInv.kind,curInv.id);if(sx)shareInv(sx)}
   else if(a==='copy-inv'&&curInv){var x=docOf(curInv.kind,curInv.id);if(x)copyText(curInv.kind==='buy'?purchaseText(x):curInv.kind==='return'?returnText(x):invText(curInv.kind,x))}
   else if(a==='copy-report')copyText(reportText());
   else if(a==='backup')backup();

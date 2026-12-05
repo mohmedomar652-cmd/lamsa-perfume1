@@ -545,7 +545,7 @@ function vStock(){
   var val=stockSaleValue();
   return '<section class="panel head"><div><span class="lbl">قيمة المخزون بسعر البيع</span><b class="big">'+money(val)+'</b></div><div class="mini">'+S.items.length+' صنف<br><button class="chip" data-sv="cost" style="margin-top:6px">قيمة التكلفة</button></div></section>'+
     '<div class="tools"><input id="sq" type="search" placeholder="ابحث عن صنف" value="'+esc(stockQ)+'" aria-label="بحث في المخزن"><button class="btn primary" data-act="new-item">+ صنف</button></div>'+
-    '<button class="btn primary big" data-act="po">طلب شراء من النواقص</button><div class="chips">'+['الكل'].concat(KINDS).map(function(k){return '<button class="chip" data-act="kind" data-v="'+esc(k)+'" aria-pressed="'+(stockK===k)+'">'+esc(k)+'</button>'}).join('')+'</div>'+
+    '<button class="btn primary big" data-act="po">طلب شراء من النواقص</button><button class="btn big" data-act="stock-report">تقرير المخزن: قربت تخلص / خلصت</button><div class="chips">'+['الكل'].concat(KINDS).map(function(k){return '<button class="chip" data-act="kind" data-v="'+esc(k)+'" aria-pressed="'+(stockK===k)+'">'+esc(k)+'</button>'}).join('')+'</div>'+
     '<div id="slist">'+stockList()+'</div>';
 }
 
@@ -1298,6 +1298,18 @@ function openPartyForm(id){
 
 /* ---------- daily report print ---------- */
 function reportHtml(){return modelPrint(dayModel(day))}
+function openStockReport(){
+  var near=S.items.filter(function(i){return num(i.qty)>0&&num(i.minQty)>0&&num(i.qty)<=num(i.minQty)}).sort(function(a,b){return num(a.qty)/num(a.minQty)-num(b.qty)/num(b.minQty)});
+  var out=S.items.filter(function(i){return num(i.qty)<=0}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
+  var row=function(i,kind){
+    return '<button class="row" data-act="edit-item" data-id="'+i.id+'"><span class="t">'+esc(iLabel(i))+'</span><span class="a '+(kind==='out'?'out':'')+'">'+fmt(i.qty)+' '+esc(i.unit||'')+'</span><span class="s">الحد الأدنى '+fmt(i.minQty)+'</span></button>';
+  };
+  var body=
+    '<section class="panel list"><div class="low-h">قربت تخلص ('+near.length+')</div>'+(near.length?near.map(function(i){return row(i,'near')}).join(''):'<div class="chart-empty">مفيش أصناف قربت تخلص</div>')+'</section>'+
+    '<section class="panel list"><div class="low-h" style="color:var(--bad)">خلصت ('+out.length+')</div>'+(out.length?out.map(function(i){return row(i,'out')}).join(''):'<div class="chart-empty">مفيش أصناف خلصت</div>')+'</section>'+
+    '<p class="note">بيتحسب "قربت تخلص" للأصناف اللي ليها حد أدنى والكمية وصلت له أو قلّت عنه. الصنف اللي حده الأدنى صفر مش بيظهر هنا.</p>';
+  sheet('تقرير المخزن',body);
+}
 async function printReport(){
   if(!dlcap)return;
   var name='تقرير-'+day+'.html';
@@ -1967,6 +1979,7 @@ document.addEventListener('click',function(e){
   else if(a==='new-party')openPartyForm();
   else if(a==='edit-party')openPartyForm(d.id);
   else if(a==='open-party')openParty(d.id);
+  else if(a==='stock-report')openStockReport();
   else if(a==='print-report')printReport();
   else if(a==='tillf'){tillF=d.v;draw()}
   else if(a==='till-start')startTill();

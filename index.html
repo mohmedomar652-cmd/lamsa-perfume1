@@ -324,7 +324,7 @@ async function init(){
       id=r[1]?await r[1].id():null;
     }
   }catch(e){console.error(e)}
-  if(!dlcap)dlcap={save:function(o){var b=new Blob([o.data],{type:/\.json$/i.test(o.filename)?'application/json':'text/html;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},1000);return Promise.resolve({status:'saved'})}};
+  if(!dlcap)dlcap={save:function(o){var b=new Blob([o.data],{type:/\.json$/i.test(o.filename)?'application/json':/\.csv$/i.test(o.filename)?'text/csv;charset=utf-8':'text/html;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},1000);return Promise.resolve({status:'saved'})}};
   if(db&&id){mode='db';base=db.doc('data/users/'+id+'/app');subscribe()}
   else{mode='local';loadLocal()}
   draw();
@@ -545,7 +545,7 @@ function vStock(){
   var val=stockSaleValue();
   return '<section class="panel head"><div><span class="lbl">قيمة المخزون بسعر البيع</span><b class="big">'+money(val)+'</b></div><div class="mini">'+S.items.length+' صنف<br><button class="chip" data-sv="cost" style="margin-top:6px">قيمة التكلفة</button></div></section>'+
     '<div class="tools"><input id="sq" type="search" placeholder="ابحث عن صنف" value="'+esc(stockQ)+'" aria-label="بحث في المخزن"><button class="btn primary" data-act="new-item">+ صنف</button></div>'+
-    '<button class="btn primary big" data-act="po">طلب شراء من النواقص</button><button class="btn big" data-act="stock-report">تقرير المخزن: قربت تخلص / خلصت</button><div class="chips">'+['الكل'].concat(KINDS).map(function(k){return '<button class="chip" data-act="kind" data-v="'+esc(k)+'" aria-pressed="'+(stockK===k)+'">'+esc(k)+'</button>'}).join('')+'</div>'+
+    '<button class="btn primary big" data-act="po">طلب شراء من النواقص</button><button class="btn big" data-act="stock-report">تقرير المخزن: قربت تخلص / خلصت</button><div class="acts2"><button class="btn" data-act="export-prices">تصدير الأسعار (ملف Excel)</button><button class="btn" data-act="copy-prices">نسخ الأسعار</button></div><div class="chips">'+['الكل'].concat(KINDS).map(function(k){return '<button class="chip" data-act="kind" data-v="'+esc(k)+'" aria-pressed="'+(stockK===k)+'">'+esc(k)+'</button>'}).join('')+'</div>'+
     '<div id="slist">'+stockList()+'</div>';
 }
 
@@ -1306,6 +1306,21 @@ function openPartyForm(id){
 
 /* ---------- daily report print ---------- */
 function reportHtml(){return modelPrint(dayModel(day))}
+function priceRows(){
+  return S.items.slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')}).map(function(i){
+    return [i.name||'',i.size||'',String(num(sellPrice(i))),String(num(i.qty)),i.unit||''];
+  });
+}
+function pricesTSV(){
+  return ['الاسم\tالحجم\tسعر البيع\tالكمية\tالوحدة'].concat(priceRows().map(function(r){return r.join('\t')})).join('\n');
+}
+async function exportPrices(){
+  var head=['الاسم','الحجم','سعر البيع','الكمية','الوحدة'];
+  var csvCell=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  var csv='\ufeff'+[head].concat(priceRows()).map(function(r){return r.map(csvCell).join(',')}).join('\r\n');
+  try{await dlcap.save({filename:'lamsa-prices.csv',data:csv});toast('تم تحميل ملف الأسعار')}
+  catch(e){if(!e||e.code!=='declined')toast('تعذّر التصدير')}
+}
 function openStockReport(){
   var near=S.items.filter(function(i){return num(i.qty)>0&&num(i.minQty)>0&&num(i.qty)<=num(i.minQty)}).sort(function(a,b){return num(a.qty)/num(a.minQty)-num(b.qty)/num(b.minQty)});
   var out=S.items.filter(function(i){return num(i.qty)<=0}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
@@ -1987,6 +2002,8 @@ document.addEventListener('click',function(e){
   else if(a==='new-party')openPartyForm();
   else if(a==='edit-party')openPartyForm(d.id);
   else if(a==='open-party')openParty(d.id);
+  else if(a==='export-prices')exportPrices();
+  else if(a==='copy-prices')copyText(pricesTSV());
   else if(a==='stock-report')openStockReport();
   else if(a==='print-report')printReport();
   else if(a==='tillf'){tillF=d.v;draw()}

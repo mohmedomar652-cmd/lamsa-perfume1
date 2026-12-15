@@ -886,7 +886,7 @@ function openBuyEdit(id){
 
 /* ---------- oils price list (separate from stock; quantity edited by hand) ---------- */
 var oilQ='';
-function oilsSorted(){return (S.oils||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')})}
+function oilsSorted(){return (S.oils||[]).slice().sort(function(a,b){return num(b.qty)-num(a.qty)||(a.name||'').localeCompare(b.name||'','ar')})}
 function oilsList(){
   var q=pnorm(oilQ.trim()),list=oilsSorted().filter(function(o){return !q||pnorm(o.name||'').indexOf(q)===0});
   if(!(S.oils||[]).length)return '<div class="panel empty"><p>لسه مفيش زيوت. ابدأ بإضافة أول زيت.</p></div>';
@@ -898,7 +898,7 @@ function oilsList(){
 function vOils(){
   var list=oilsSorted();
   var v=list.reduce(function(a,o){return a+num(o.qty)*num(o.price)},0);
-  return '<button class="btn primary big" data-oa="new">+ زيت جديد</button>'+
+  return '<button class="btn primary big" data-oa="new">+ زيت جديد</button><button class="btn big" data-act="rep-oils-view">تقرير الزيوت: النواقص والخلص</button>'+
     '<section class="panel head"><div><span class="lbl">قيمة الزيوت بسعر البيع</span><b class="big">'+money(v)+'</b></div><div class="mini">'+list.length+' زيت<br><button class="chip" data-sv="oilcost" style="margin-top:6px">قيمة التكلفة</button></div></section>'+
     '<div class="tools"><input id="osq" type="search" placeholder="ابحث بأول حروف اسم الزيت" value="'+esc(oilQ)+'" aria-label="بحث في الزيوت" autocomplete="off"></div>'+
     '<div id="olist">'+oilsList()+'</div>'+
@@ -1397,10 +1397,40 @@ function openStockReport(){
     return '<button class="row" data-act="edit-item" data-id="'+i.id+'"><span class="t">'+esc(iLabel(i))+'</span><span class="a '+(kind==='out'?'out':'')+'">'+fmt(i.qty)+' '+esc(i.unit||'')+'</span><span class="s">الحد الأدنى '+fmt(i.minQty)+'</span></button>';
   };
   var body=
+    '<div class="acts2"><button class="btn primary" data-act="rep-stock-pdf">طباعة / حفظ PDF</button><button class="btn" data-act="rep-stock-word">تحميل Word</button></div>'+
     '<section class="panel list"><div class="low-h">قربت تخلص ('+near.length+')</div>'+(near.length?near.map(function(i){return row(i,'near')}).join(''):'<div class="chart-empty">مفيش أصناف قربت تخلص</div>')+'</section>'+
     '<section class="panel list"><div class="low-h" style="color:var(--bad)">خلصت ('+out.length+')</div>'+(out.length?out.map(function(i){return row(i,'out')}).join(''):'<div class="chart-empty">مفيش أصناف خلصت</div>')+'</section>'+
     '<p class="note">بيتحسب "قربت تخلص" للأصناف اللي ليها حد أدنى والكمية وصلت له أو قلّت عنه. الصنف اللي حده الأدنى صفر مش بيظهر هنا.</p>';
   sheet('تقرير المخزن',body);
+}
+
+var OIL_LOW=100;
+function rTable(head,rows){
+  return '<style>.rt{width:100%;border-collapse:collapse;font-size:14px}.rt td,.rt th{border:1px solid #999;padding:6px 8px;text-align:right}.rt th{background:#0e6b66;color:#fff}</style><table class="rt"><thead><tr>'+head.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(String(c))+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>';
+}
+function stockReportTable(){
+  var near=S.items.filter(function(i){return num(i.qty)>0&&num(i.minQty)>0&&num(i.qty)<=num(i.minQty)}).sort(function(a,b){return num(a.qty)/num(a.minQty)-num(b.qty)/num(b.minQty)});
+  var out=S.items.filter(function(i){return num(i.qty)<=0}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
+  var f=function(i){return [iLabel(i),fmt(i.qty)+' '+(i.unit||''),fmt(i.minQty)]};
+  var H=['الصنف','الكمية','الحد الأدنى'];
+  return '<h2>قربت تخلص ('+near.length+')</h2>'+(near.length?rTable(H,near.map(f)):'<p>مفيش</p>')+'<h2>خلصت ('+out.length+')</h2>'+(out.length?rTable(H,out.map(f)):'<p>مفيش</p>');
+}
+function oilsReportTable(){
+  var L=oilsSorted().filter(function(o){return num(o.qty)<=OIL_LOW}).sort(function(a,b){return num(a.qty)-num(b.qty)});
+  var rows=L.map(function(o){var q=num(o.qty);return [o.name||'',fmt(q)+' جم',q<=0?'خلص':'قربت تخلص']});
+  return '<h2>زيوت خلصت أو قربت تخلص ('+L.length+')</h2>'+(L.length?rTable(['الزيت','الكمية المتاحة','الحالة'],rows):'<p>مفيش</p>');
+}
+function openOilsReport(){
+  sheet('تقرير الزيوت','<div class="acts2"><button class="btn primary" data-act="rep-oils-pdf">طباعة / حفظ PDF</button><button class="btn" data-act="rep-oils-word">تحميل Word</button></div>'+oilsReportTable());
+}
+async function saveReport(title,body,kind){
+  if(!dlcap)return;
+  var fn=title+(kind==='word'?'.doc':'.html');
+  var data=kind==='word'
+    ? '<html xmlns:o="urn:schemas-microsoft-com:office:word" dir="rtl"><head><meta charset="utf-8"><style>body{font-family:Tahoma,Arial}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:6px 8px;text-align:right}th{background:#0e6b66;color:#fff}h2{color:#0e6b66}</style></head><body dir="rtl"><h1>'+esc(title)+'</h1>'+body+'</body></html>'
+    : invFile(body,title,'A4');
+  try{await dlcap.save({filename:fn,data:data});toast(kind==='word'?'تم تحميل ملف Word':'افتح الملف واختار طباعة ← حفظ كـ PDF')}
+  catch(e){if(!e||e.code!=='declined')toast('تعذّر حفظ الملف')}
 }
 async function printReport(){
   if(!dlcap)return;
@@ -2075,6 +2105,11 @@ document.addEventListener('click',function(e){
   else if(a==='copy-prices')copyText(pricesTSV());
   else if(a==='stock-report')openStockReport();
   else if(a==='print-report')printReport();
+  else if(a==='rep-stock-pdf')saveReport('تقرير-المخزن-'+day,stockReportTable(),'pdf');
+  else if(a==='rep-stock-word')saveReport('تقرير-المخزن-'+day,stockReportTable(),'word');
+  else if(a==='rep-oils-view')openOilsReport();
+  else if(a==='rep-oils-pdf')saveReport('تقرير-الزيوت-'+day,oilsReportTable(),'pdf');
+  else if(a==='rep-oils-word')saveReport('تقرير-الزيوت-'+day,oilsReportTable(),'word');
   else if(a==='tillf'){tillF=d.v;draw()}
   else if(a==='till-start')startTill();
   else if(a==='move-form')openMoveForm();

@@ -941,19 +941,29 @@ function openFormula(id){
   var blend=rTable(['الزيت','النسبة %','الجرامات','التكلفة'],c.lines.map(function(l){
     return [l.name,fmt(l.pct),fmt(l.g),money(l.cost)];
   }));
-  var batch=rTable(['نسبة الزيت','الكحول (جم) لكل 100 جم زيت','الإجمالي (جم)'],CONC_TABLE.map(function(p){
-    var a=100*(1-p/100)/(p/100)*c.dA/c.dO;
-    return [p+'%',fmt(a),fmt(100+a)];
-  }));
+  var batch='<div class="two">'+inp('bq','كمية الزيت اللي عندك بالجرام',100,{mode:'decimal',ph:'100'})+'</div><div id="btab" data-da="'+c.dA+'" data-do="'+c.dO+'">'+formulaBatch(100,c.dA,c.dO)+'</div>';
   var warn=Math.abs(c.pctSum-100)>0.01?'<p class="note" style="color:var(--bad)">تنبيه: مجموع نسب الزيوت '+fmt(c.pctSum)+'% ولازم يكون 100%.</p>':'';
   sheet(r.name||'تركيبة',
     '<section class="panel head"><div><span class="lbl">تكلفة الزجاجة</span><b class="big">'+money(c.total)+'</b></div><div class="mini">للملي: '+money(c.perMl)+'</div></section>'+
     '<div class="sec-h"><h2>الزجاجة ('+fmt(c.size)+' مل)</h2></div>'+bottle+
     '<div class="sec-h"><h2>الخلطة</h2></div>'+blend+warn+
     '<p class="note">التكلفة الزيوت من سعر التكلفة للجرام في تاب الزيوت. تكلفة الكحول = الجرامات × سعر الكحول اللي في التركيبة.</p>'+
-    '<div class="sec-h"><h2>جدول الخلطة لكل 100 جم زيت</h2></div>'+batch+
+    '<div class="sec-h"><h2>جدول الخلطة: حسب كمية الزيت اللي عندك</h2></div>'+batch+
     '<button class="btn big" data-rc="edit" data-id="'+r.id+'" style="margin-top:12px">تعديل التركيبة</button>');
 }
+
+function formulaBatch(q,dA,dO){
+  return rTable(['نسبة الزيت','الكحول (جم)','الإجمالي (جم)'],CONC_TABLE.map(function(p){
+    var a=q*(1-p/100)/(p/100)*dA/dO;
+    return [p+'%',fmt(a),fmt(q+a)];
+  }));
+}
+document.addEventListener('input',function(e){
+  if(e.target.id!=='bq')return;
+  var box=document.getElementById('btab'); if(!box)return;
+  var q=num(e.target.value);
+  box.innerHTML=formulaBatch(q,num(box.dataset.da)||0.8,num(box.dataset.do)||0.95);
+});
 function formulaLineHtml(l){
   var opts='<option value="">اختر الزيت</option>'+(S.oils||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')}).map(function(o){
     return '<option value="'+o.id+'"'+(l&&l.oilId===o.id?' selected':'')+'>'+esc(o.name)+'</option>';

@@ -930,39 +930,50 @@ function openFormulas(){
   sheet('تركيبات العطور','<button class="btn primary big" data-rc="new">+ تركيبة جديدة</button>'+
     (L.length?'<div class="panel list">'+rows+'</div>':'<div class="panel empty"><p>لسه مفيش تركيبات. ابدأ بإضافة أول تركيبة.</p></div>'));
 }
-function openFormula(id){
-  var r=(S.recipes||[]).find(function(x){return x.id===id}); if(!r)return;
-  var c=formulaCalc(r);
-  var bottle=rTable(['البند','بالملي','بالجرام'],[
+var FCONC=[25,27,28,30];
+var DEF_RATIOS=[2.53,2.28,2.17,1.96];
+function fRatiosDom(){return [].slice.call(document.querySelectorAll('.fr-ratio')).map(function(i){return num(i.value)||0})}
+function fRatios(){var v=(S.settings&&S.settings.fRatios)||DEF_RATIOS;return FCONC.map(function(_,i){return num(v[i])||DEF_RATIOS[i]})}
+function bottleOut(r,sz,cc){
+  if(!(sz>0))return '<p class="note">اكتب حجم الزجاجة عشان تتحسب.</p>';
+  var c=formulaCalc(Object.assign({},r,{size:sz,conc:cc}));
+  return rTable(['البند','بالملي','بالجرام'],[
     ['الزيت',fmt(c.oilMl),fmt(c.oilG)],
     ['الكحول',fmt(c.alcMl),fmt(c.alcG)],
     ['إجمالي الزجاجة','',fmt(c.bottleG)]
-  ]);
-  var blend=rTable(['الزيت','النسبة %','الجرامات','التكلفة'],c.lines.map(function(l){
-    return [l.name,fmt(l.pct),fmt(l.g),money(l.cost)];
-  }));
-  var batch='<div class="two">'+inp('bq','كمية الزيت اللي عندك بالجرام',100,{mode:'decimal',ph:'100'})+'</div><div id="btab" data-da="'+c.dA+'" data-do="'+c.dO+'">'+formulaBatch(100,c.dA,c.dO)+'</div>';
-  var warn=Math.abs(c.pctSum-100)>0.01?'<p class="note" style="color:var(--bad)">تنبيه: مجموع نسب الزيوت '+fmt(c.pctSum)+'% ولازم يكون 100%.</p>':'';
-  sheet(r.name||'تركيبة',
-    '<section class="panel head"><div><span class="lbl">تكلفة الزجاجة</span><b class="big">'+money(c.total)+'</b></div><div class="mini">للملي: '+money(c.perMl)+'</div></section>'+
-    '<div class="sec-h"><h2>الزجاجة ('+fmt(c.size)+' مل)</h2></div>'+bottle+
-    '<div class="sec-h"><h2>الخلطة</h2></div>'+blend+warn+
-    '<p class="note">التكلفة الزيوت من سعر التكلفة للجرام في تاب الزيوت. تكلفة الكحول = الجرامات × سعر الكحول اللي في التركيبة.</p>'+
-    '<div class="sec-h"><h2>جدول الخلطة: حسب كمية الزيت اللي عندك</h2></div>'+batch+
+  ])+'<section class="panel head" style="margin-top:10px"><div><span class="lbl">تكلفة الزجاجة</span><b class="big">'+money(c.total)+'</b></div><div class="mini">للملي: '+money(c.perMl)+'</div></section>'+
+  (Math.abs(c.pctSum-100)>0.01?'<p class="note" style="color:var(--bad)">تنبيه: مجموع نسب الزيوت '+fmt(c.pctSum)+'% ولازم يكون 100%.</p>':'');
+}
+function stockOut(q,R){
+  if(!(q>0))return '<p class="note">اكتب كمية الزيت المتوفر بالجرام عشان تتحسب.</p>';
+  return rTable(['نسبة التشغيل','الكحول (جم)','الإجمالي (جم)'],FCONC.map(function(p,i){var a=q*(R[i]||0);return [p+'%',fmt(a),fmt(q+a)]}));
+}
+function openFormula(id){
+  var r=(S.recipes||[]).find(function(x){return x.id===id}); if(!r)return;
+  var R=fRatios();
+  var inputs='<div class="panel" style="padding:12px;display:grid;gap:10px">'+
+    '<div class="two">'+inp('fz','حجم الزجاجة (ملي)',r.size,{mode:'decimal',ph:'0'})+inp('fc','نسبة الزيت %',r.conc,{mode:'decimal',ph:'28'})+'</div>'+
+    inp('fq','زيت متوفر بالجرام',0,{mode:'decimal',ph:'0'})+
+    '<div class="lbl">معاملات الكحول (تقدر تعدّلها)</div><div class="two">'+FCONC.map(function(p,i){
+      return '<label class="lbl" style="display:grid;gap:4px">'+p+'%<input class="fr-ratio" data-i="'+i+'" type="text" inputmode="decimal" value="'+R[i]+'" style="font:inherit;padding:8px;border-radius:8px"></label>';
+    }).join('')+'</div></div>';
+  sheet(r.name||'تركيبة', inputs+
+    '<div class="sec-h"><h2>الزجاجة</h2></div><div id="fbottle" data-rid="'+r.id+'">'+bottleOut(r,num(r.size),num(r.conc))+'</div>'+
+    '<div class="sec-h"><h2>الزيت المتوفر</h2></div><div id="fstock">'+stockOut(0,R)+'</div>'+
+    '<p class="note">حجم الزجاجة والزيت المتوفر منفصلين: كل واحد بيتحسب لوحده. التكلفة من سعر تاب الزيوت.</p>'+
     '<button class="btn big" data-rc="edit" data-id="'+r.id+'" style="margin-top:12px">تعديل التركيبة</button>');
 }
-
-function formulaBatch(q,dA,dO){
-  return rTable(['نسبة الزيت','الكحول (جم)','الإجمالي (جم)'],CONC_TABLE.map(function(p){
-    var a=q*(1-p/100)/(p/100)*dA/dO;
-    return [p+'%',fmt(a),fmt(q+a)];
-  }));
-}
 document.addEventListener('input',function(e){
-  if(e.target.id!=='bq')return;
-  var box=document.getElementById('btab'); if(!box)return;
-  var q=num(e.target.value);
-  box.innerHTML=formulaBatch(q,num(box.dataset.da)||0.8,num(box.dataset.do)||0.95);
+  var t=e.target, rb=document.getElementById('fbottle'), sb=document.getElementById('fstock');
+  if(!rb||!sb)return;
+  var r=(S.recipes||[]).find(function(x){return x.id===rb.dataset.rid}); if(!r)return;
+  if(t.id==='fz'||t.id==='fc')rb.innerHTML=bottleOut(r,num(val('fz')),num(val('fc')));
+  if(t.id==='fq'||t.classList.contains('fr-ratio'))sb.innerHTML=stockOut(num(val('fq')),fRatiosDom());
+});
+document.addEventListener('change',function(e){
+  if(!e.target.classList.contains('fr-ratio'))return;
+  S.settings=Object.assign({},S.settings||{},{fRatios:fRatiosDom()});
+  persist('settings','settings',S.settings);
 });
 function formulaLineHtml(l){
   var opts='<option value="">اختر الزيت</option>'+(S.oils||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')}).map(function(o){

@@ -259,7 +259,7 @@ var KINDS=['عطور جاهزة','زيوت عطرية','كحول','زجاجات 
 var UNITS=['قطعة','مل','جرام','زجاجة','لتر','كجم'];
 var CATS=['زيوت عطرية','زجاجات وتغليف','إيجار وفواتير','مرتبات وأجور','نقل وشحن','أخرى'];
 var STAT=['مستلمة','قيد الإصلاح','جاهزة','تم التسليم'];
-var COLS=['items','sales','purchases','repairs','parties','productions','moves','returns','oils'];
+var COLS=['items','sales','purchases','repairs','parties','productions','moves','returns','oils','recipes'];
 var DEF={shop:'لمسة',sub:'عطور',phone:'',addr:'',cur:'ج.م'};
 var ICONS={
   more:'<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>',
@@ -275,7 +275,7 @@ var TABS=[['report','التقرير'],['sales','المبيعات'],['purchases',
 var svg=function(inner,w){return '<svg viewBox="0 0 24 24" width="'+(w||22)+'" height="'+(w||22)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+inner+'</svg>'};
 
 /* ---------- state + storage ---------- */
-var S={oils:[],items:[],sales:[],purchases:[],repairs:[],parties:[],productions:[],moves:[],returns:[],settings:{}};
+var S={oils:[],items:[],sales:[],purchases:[],repairs:[],parties:[],productions:[],moves:[],returns:[],recipes:[],settings:{}};
 var mode='loading',base=null,queue=Promise.resolve(),ready={},dlcap=null,failed=false;
 var LS='lamsa-perfume-v1';
 var tillF='الكل',partyT='عميل',partyQ='',tab='report',day=today(),stockQ='',stockK='الكل',repF='نشطة',curInv=null;
@@ -898,12 +898,109 @@ function oilsList(){
 function vOils(){
   var list=oilsSorted();
   var v=list.reduce(function(a,o){return a+num(o.qty)*num(o.price)},0);
-  return '<button class="btn primary big" data-oa="new">+ زيت جديد</button><button class="btn big" data-act="rep-oils-view">تقرير الزيوت: النواقص والخلص</button>'+
+  return '<button class="btn primary big" data-oa="new">+ زيت جديد</button><button class="btn big" data-act="rep-oils-view">تقرير الزيوت: النواقص والخلص</button><button class="btn big" data-rc="list">تركيبات العطور (المعادلات)</button>'+
     '<section class="panel head"><div><span class="lbl">قيمة الزيوت بسعر البيع</span><b class="big">'+money(v)+'</b></div><div class="mini">'+list.length+' زيت<br><button class="chip" data-sv="oilcost" style="margin-top:6px">قيمة التكلفة</button></div></section>'+
     '<div class="tools"><input id="osq" type="search" placeholder="ابحث بأول حروف اسم الزيت" value="'+esc(oilQ)+'" aria-label="بحث في الزيوت" autocomplete="off"></div>'+
     '<div id="olist">'+oilsList()+'</div>'+
     '<p class="note">القايمة دي منفصلة عن المخزن، والبرنامج مش بيخصم منها تلقائي. عدّل الكمية بنفسك لما تأخد جرامات.</p>';
 }
+
+/* ---------- perfume formulas (تركيبات العطور) ---------- */
+var CONC_TABLE=[25,27,28,30];
+function oilById(id){return (S.oils||[]).find(function(o){return o.id===id})}
+function formulaCalc(r){
+  var size=num(r.size)||50, conc=num(r.conc)/100, dO=num(r.dOil)||0.95, dA=num(r.dAlc)||0.8;
+  var oilMl=size*conc, alcMl=size-oilMl, oilG=oilMl*dO, alcG=alcMl*dA;
+  var lines=(r.oils||[]).map(function(l){
+    var o=oilById(l.oilId), g=oilG*num(l.pct)/100;
+    return {name:o?o.name:'زيت محذوف',pct:num(l.pct),g:g,cost:o?g*num(o.cost):0};
+  });
+  var oilCost=lines.reduce(function(t,l){return t+l.cost},0);
+  var alcCost=alcG*num(r.alcPrice);
+  var total=oilCost+alcCost;
+  var pctSum=(r.oils||[]).reduce(function(t,l){return t+num(l.pct)},0);
+  return {size:size,oilMl:oilMl,alcMl:alcMl,oilG:oilG,alcG:alcG,bottleG:oilG+alcG,lines:lines,oilCost:oilCost,alcCost:alcCost,total:total,perMl:total/size,pctSum:pctSum,dO:dO,dA:dA};
+}
+function openFormulas(){
+  var L=(S.recipes||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
+  var rows=L.map(function(r){
+    var c=formulaCalc(r);
+    return '<button class="row" data-rc="open" data-id="'+r.id+'"><span class="t">'+esc(r.name||'')+'</span><span class="a">'+money(c.total)+'</span><span class="s">'+fmt(c.size)+' مل · زيت '+fmt(num(r.conc))+'%</span></button>';
+  }).join('');
+  sheet('تركيبات العطور','<button class="btn primary big" data-rc="new">+ تركيبة جديدة</button>'+
+    (L.length?'<div class="panel list">'+rows+'</div>':'<div class="panel empty"><p>لسه مفيش تركيبات. ابدأ بإضافة أول تركيبة.</p></div>'));
+}
+function openFormula(id){
+  var r=(S.recipes||[]).find(function(x){return x.id===id}); if(!r)return;
+  var c=formulaCalc(r);
+  var bottle=rTable(['البند','بالملي','بالجرام'],[
+    ['الزيت',fmt(c.oilMl),fmt(c.oilG)],
+    ['الكحول',fmt(c.alcMl),fmt(c.alcG)],
+    ['إجمالي الزجاجة','',fmt(c.bottleG)]
+  ]);
+  var blend=rTable(['الزيت','النسبة %','الجرامات','التكلفة'],c.lines.map(function(l){
+    return [l.name,fmt(l.pct),fmt(l.g),money(l.cost)];
+  }));
+  var batch=rTable(['نسبة الزيت','الكحول (جم) لكل 100 جم زيت','الإجمالي (جم)'],CONC_TABLE.map(function(p){
+    var a=100*(1-p/100)/(p/100)*c.dA/c.dO;
+    return [p+'%',fmt(a),fmt(100+a)];
+  }));
+  var warn=Math.abs(c.pctSum-100)>0.01?'<p class="note" style="color:var(--bad)">تنبيه: مجموع نسب الزيوت '+fmt(c.pctSum)+'% ولازم يكون 100%.</p>':'';
+  sheet(r.name||'تركيبة',
+    '<section class="panel head"><div><span class="lbl">تكلفة الزجاجة</span><b class="big">'+money(c.total)+'</b></div><div class="mini">للملي: '+money(c.perMl)+'</div></section>'+
+    '<div class="sec-h"><h2>الزجاجة ('+fmt(c.size)+' مل)</h2></div>'+bottle+
+    '<div class="sec-h"><h2>الخلطة</h2></div>'+blend+warn+
+    '<p class="note">التكلفة الزيوت من سعر التكلفة للجرام في تاب الزيوت. تكلفة الكحول = الجرامات × سعر الكحول اللي في التركيبة.</p>'+
+    '<div class="sec-h"><h2>جدول الخلطة لكل 100 جم زيت</h2></div>'+batch+
+    '<button class="btn big" data-rc="edit" data-id="'+r.id+'" style="margin-top:12px">تعديل التركيبة</button>');
+}
+function formulaLineHtml(l){
+  var opts='<option value="">اختر الزيت</option>'+(S.oils||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')}).map(function(o){
+    return '<option value="'+o.id+'"'+(l&&l.oilId===o.id?' selected':'')+'>'+esc(o.name)+'</option>';
+  }).join('');
+  return '<div class="rc-line" style="display:grid;grid-template-columns:2fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px">'+
+    '<select class="rc-oil" aria-label="الزيت">'+opts+'</select>'+
+    '<input class="rc-pct" type="text" inputmode="decimal" placeholder="النسبة %" value="'+(l?esc(String(l.pct)):'')+'" aria-label="نسبة الزيت من الخلطة">'+
+    '<button type="button" class="chip" data-rc="rmline">حذف</button></div>';
+}
+function openFormulaForm(id){
+  var r=id?(S.recipes||[]).find(function(x){return x.id===id}):null, n=!r;
+  r=r||{name:'',size:'50',conc:'28',dOil:'0.95',dAlc:'0.8',alcPrice:'0',oils:[]};
+  var lines=(r.oils&&r.oils.length)?r.oils:[{oilId:'',pct:''}];
+  sheet(n?'تركيبة جديدة':'تعديل التركيبة',
+    '<form id="rf" class="form" novalidate>'+inp('rn','اسم التركيبة',r.name,{ph:'مثال: ورد ليلي'})+
+    '<div class="two">'+inp('rs','حجم الزجاجة (ملي)',r.size,{mode:'decimal',ph:'50'})+inp('rc','نسبة الزيت من الحجم %',r.conc,{mode:'decimal',ph:'28'})+'</div>'+
+    '<div class="two">'+inp('rdo','كثافة الزيت',r.dOil,{mode:'decimal',ph:'0.95'})+inp('rda','كثافة الكحول',r.dAlc,{mode:'decimal',ph:'0.8'})+'</div>'+
+    inp('rp','سعر الكحول للجرام (ج.م)',r.alcPrice,{mode:'decimal',ph:'0'})+
+    '<div class="lbl">خلطة الزيوت (مجموع النسب لازم 100%)</div><div id="rlines">'+lines.map(formulaLineHtml).join('')+'</div>'+
+    '<button type="button" class="btn" data-rc="addline">+ زيت</button>'+
+    '<button class="btn primary big" type="submit">حفظ</button>'+(n?'':'<button type="button" class="btn danger" id="rdel">حذف التركيبة</button>')+'</form>',
+    function(){
+      $('#rf').addEventListener('submit',function(e){
+        e.preventDefault();
+        var name=val('rn'); if(!name){toast('اكتب اسم التركيبة');return}
+        var ls=[].slice.call(document.querySelectorAll('#rlines .rc-line')).map(function(ln){
+          return {oilId:ln.querySelector('.rc-oil').value,pct:num(ln.querySelector('.rc-pct').value)};
+        }).filter(function(l){return l.oilId});
+        if(!ls.length){toast('ضيف زيت واحد على الأقل');return}
+        var sum=ls.reduce(function(t,l){return t+l.pct},0);
+        if(Math.abs(sum-100)>0.01){toast('مجموع نسب الزيوت لازم يكون 100%');return}
+        put('recipes',Object.assign({},r,{id:r.id||uid(),name:name,size:num(val('rs'))||50,conc:num(val('rc')),dOil:num(val('rdo'))||0.95,dAlc:num(val('rda'))||0.8,alcPrice:num(val('rp')),oils:ls,createdAt:r.createdAt||Date.now()}));
+        closeSheet(); toast('تم حفظ التركيبة');
+      });
+      var d=$('#rdel'); if(d)d.addEventListener('click',function(e){arm(e.currentTarget,function(){del('recipes',r.id);closeSheet();toast('تم حذف التركيبة')})});
+    });
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('[data-rc]'); if(!t)return;
+  var a=t.dataset.rc;
+  if(a==='list')openFormulas();
+  else if(a==='new')openFormulaForm(null);
+  else if(a==='open')openFormula(t.dataset.id);
+  else if(a==='edit')openFormulaForm(t.dataset.id);
+  else if(a==='addline'){document.getElementById('rlines').insertAdjacentHTML('beforeend',formulaLineHtml(null))}
+  else if(a==='rmline'){var ln=t.closest('.rc-line');if(ln)ln.remove()}
+});
 function saveOil(obj){put('oils',obj)}
 function openOil(id){
   var o=id?(S.oils||[]).find(function(x){return x.id===id}):null,n=!o;

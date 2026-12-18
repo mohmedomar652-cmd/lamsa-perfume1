@@ -913,7 +913,7 @@ function formulaCalc(r){
   var oilMl=size*conc, alcMl=size-oilMl, oilG=oilMl*dO, alcG=alcMl*dA;
   var lines=(r.oils||[]).map(function(l){
     var o=oilById(l.oilId), g=oilG*num(l.pct)/100;
-    return {name:o?o.name:'زيت محذوف',pct:num(l.pct),g:g,cost:o?g*num(o.cost):0};
+    return {name:o?o.name:'زيت محذوف',pct:num(l.pct),g:g,cost:o?g*num(o.cost):0,cpg:o?num(o.cost):0,spg:o?num(o.price):0};
   });
   var oilCost=lines.reduce(function(t,l){return t+l.cost},0);
   var alcCost=alcG*num(r.alcPrice);
@@ -937,7 +937,8 @@ function fRatios(){var v=(S.settings&&S.settings.fRatios)||DEF_RATIOS;return FCO
 function bottleOut(r,sz,cc){
   if(!(sz>0))return '<p class="note">اكتب حجم الزجاجة عشان تتحسب.</p>';
   var c=formulaCalc(Object.assign({},r,{size:sz,conc:cc}));
-  return rTable(['البند','بالملي','بالجرام'],[
+  var blend=c.lines.length?rTable(['الزيت','النسبة %','الجرامات','التكلفة'],c.lines.map(function(l){return [l.name+' (تكلفة '+fmt(l.cpg)+' · بيع '+fmt(l.spg)+' للجرام)',fmt(l.pct),fmt(l.g),money(l.cost)]})):'<p class="note">ما اخترتش زيوت في التركيبة.</p>';
+  return blend+'<div style="height:10px"></div>'+rTable(['البند','بالملي','بالجرام'],[
     ['الزيت',fmt(c.oilMl),fmt(c.oilG)],
     ['الكحول',fmt(c.alcMl),fmt(c.alcG)],
     ['إجمالي الزجاجة','',fmt(c.bottleG)]
@@ -977,11 +978,11 @@ document.addEventListener('change',function(e){
 });
 function formulaLineHtml(l){
   var opts='<option value="">اختر الزيت</option>'+(S.oils||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')}).map(function(o){
-    return '<option value="'+o.id+'"'+(l&&l.oilId===o.id?' selected':'')+'>'+esc(o.name)+'</option>';
+    return '<option value="'+o.id+'"'+(l&&l.oilId===o.id?' selected':'')+'>'+esc(o.name)+' — تكلفة '+fmt(o.cost)+' · بيع '+fmt(o.price)+' للجرام</option>';
   }).join('');
-  return '<div class="rc-line" style="display:grid;grid-template-columns:2fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px">'+
-    '<select class="rc-oil" aria-label="الزيت">'+opts+'</select>'+
-    '<input class="rc-pct" type="text" inputmode="decimal" placeholder="النسبة %" value="'+(l?esc(String(l.pct)):'')+'" aria-label="نسبة الزيت من الخلطة">'+
+  return '<div class="rc-line" style="display:grid;grid-template-columns:minmax(0,1fr) 72px auto;gap:6px;align-items:center;margin-bottom:6px;min-width:0">'+
+    '<select class="rc-oil" aria-label="الزيت" style="width:100%;min-width:0;max-width:100%;font:inherit;padding:8px;border-radius:8px">'+opts+'</select>'+
+    '<input class="rc-pct" type="text" inputmode="decimal" placeholder="النسبة %" value="'+(l?esc(String(l.pct)):'')+'" aria-label="نسبة الزيت من الخلطة" style="width:100%;min-width:0;font:inherit;padding:8px;border-radius:8px">'+
     '<button type="button" class="chip" data-rc="rmline">حذف</button></div>';
 }
 function openFormulaForm(id){
@@ -989,7 +990,7 @@ function openFormulaForm(id){
   r=r||{name:'',size:'50',conc:'28',dOil:'0.95',dAlc:'0.8',alcPrice:'0',oils:[]};
   var lines=(r.oils&&r.oils.length)?r.oils:[{oilId:'',pct:''}];
   sheet(n?'تركيبة جديدة':'تعديل التركيبة',
-    '<form id="rf" class="form" novalidate>'+inp('rn','اسم التركيبة',r.name,{ph:'مثال: ورد ليلي'})+
+    '<form id="rf" class="form" novalidate style="min-width:0;width:100%">'+inp('rn','اسم التركيبة',r.name,{ph:'مثال: ورد ليلي'})+
     '<div class="two">'+inp('rs','حجم الزجاجة (ملي)',r.size,{mode:'decimal',ph:'50'})+inp('rc','نسبة الزيت من الحجم %',r.conc,{mode:'decimal',ph:'28'})+'</div>'+
     '<div class="two">'+inp('rdo','كثافة الزيت',r.dOil,{mode:'decimal',ph:'0.95'})+inp('rda','كثافة الكحول',r.dAlc,{mode:'decimal',ph:'0.8'})+'</div>'+
     inp('rp','سعر الكحول للجرام (ج.م)',r.alcPrice,{mode:'decimal',ph:'0'})+
@@ -1524,7 +1525,7 @@ function openStockReport(){
 
 var OIL_LOW=100;
 function rTable(head,rows){
-  return '<style>.rt{width:100%;border-collapse:collapse;font-size:14px}.rt td,.rt th{border:1px solid #999;padding:6px 8px;text-align:right}.rt th{background:#0e6b66;color:#fff}</style><table class="rt"><thead><tr>'+head.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(String(c))+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>';
+  return '<style>.rtw{width:100%;max-width:100%;overflow-x:auto}.rt{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}.rt td,.rt th{border:1px solid #999;padding:5px 4px;text-align:right;overflow-wrap:anywhere;word-break:break-word}.rt th{background:#0e6b66;color:#fff}</style><div class="rtw"><table class="rt"><thead><tr>'+head.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+esc(String(c))+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>';
 }
 function stockReportTable(){
   var near=S.items.filter(function(i){return num(i.qty)>0&&num(i.minQty)>0&&num(i.qty)<=num(i.minQty)}).sort(function(a,b){return num(a.qty)/num(a.minQty)-num(b.qty)/num(b.minQty)});

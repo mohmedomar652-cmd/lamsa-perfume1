@@ -169,6 +169,13 @@ main{display:grid;gap:14px;padding-block:6px 8px;min-width:0}
   padding:12px max(16px,env(safe-area-inset-left,0px)) 8px max(16px,env(safe-area-inset-right,0px))}
 .sheet-h h2{margin:0;font:700 20px/1.2 var(--font-display)}
 .sheet-b{padding:6px max(16px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
+.rowgrid,.lhdr{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 30px;gap:6px;align-items:center}
+.lhdr{font-size:12px;color:var(--muted);padding:0 2px 4px;border-bottom:2px solid var(--line)}
+.rowgrid input{width:100%;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 6px;font-size:15px}
+#lines .line{display:block;padding:6px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+#lines .line .lt{min-height:40px;font-size:14px;min-width:0;overflow:hidden}
+#lines .line .x{font-size:20px;line-height:1;padding:0;color:var(--bad);background:none;border:0}
+#lines .line .lh:empty{display:none}
 .line{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .line .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end}
 .line .lt{font-weight:700;font-variant-numeric:tabular-nums;min-height:46px;display:flex;align-items:center;justify-content:flex-end}
@@ -627,9 +634,9 @@ function openSale(ed){
     }
     function lineHTML(l,i){
       return '<div class="line" data-i="'+i+'">'+
-        '<div class="f"><input data-k="name" placeholder="اكتب اسم الصنف" value="'+esc(l.name)+'" aria-label="اسم الصنف" autocomplete="off"></div><div class="sugg" id="sg'+i+'">'+suggHTML(l.name,'s',i)+'</div>'+
-        '<div class="three"><div class="f"><label>الكمية</label><input data-k="qty" inputmode="decimal" value="'+esc(l.qty)+'"></div><div class="f"><label>السعر</label><input data-k="price" inputmode="decimal" value="'+esc(l.price)+'"></div><div class="lt" id="lt'+i+'">0</div></div>'+
-        '<div class="lh"><span class="warnt" id="lw'+i+'"></span><button type="button" class="x" data-rm="'+i+'">حذف السطر</button></div></div>';
+        '<div class="rowgrid"><input data-k="name" placeholder="اسم الصنف" value="'+esc(l.name)+'" aria-label="اسم الصنف" autocomplete="off"><input data-k="qty" inputmode="decimal" value="'+esc(l.qty)+'" aria-label="الكمية"><input data-k="price" inputmode="decimal" value="'+esc(l.price)+'" aria-label="السعر"><div class="lt" id="lt'+i+'">0</div><button type="button" class="x" data-rm="'+i+'" aria-label="حذف السطر">×</button></div>'+
+        '<div class="sugg" id="sg'+i+'">'+suggHTML(l.name,'s',i)+'</div>'+
+        '<div class="lh"><span class="warnt" id="lw'+i+'"></span></div></div>';
     }
     function calc(){
       var sub=0;
@@ -640,7 +647,7 @@ function openSale(ed){
       });
       $('#stot').textContent=money(Math.max(0,sub-num($('#sdisc').value)));
     }
-    function paint(){box.innerHTML=L.map(lineHTML).join('');calc()}
+    function paint(){box.innerHTML='<div class="lhdr"><span>الصنف</span><span>الكمية</span><span>السعر</span><span>الإجمالي</span><span></span></div>'+L.map(lineHTML).join('');calc()}
     paint();
     box.addEventListener('input',function(e){var ln=e.target.closest('.line'),k=e.target.dataset.k;if(!ln||!k)return;
       if(k==='name'){var si=+ln.dataset.i,sv=e.target.value;L[si].name=sv;if(L[si].itemId){var sit=items.find(function(x){return x.id===L[si].itemId});if(!sit||iLabel(sit)!==sv.trim())L[si].itemId=''}var sg=$('#sg'+si);if(sg)sg.innerHTML=suggHTML(sv,'s',si);calc();return}
@@ -2146,10 +2153,48 @@ function invFile(inner,title,pg){
     'body{margin:0;padding:16px;background:#eef1ee}.inv{max-width:560px;margin:0 auto}.inv.wide{max-width:760px}.bar{max-width:560px;margin:0 auto 12px;text-align:center}.bar button{font:600 16px "IBM Plex Sans Arabic",Tahoma,sans-serif;padding:10px 24px;border-radius:10px;border:0;background:#0e6b66;color:#fff}@page{size:'+(pg||'A5')+';margin:8mm}@media print{body{background:#fff;padding:0}.bar{display:none}.inv{max-width:none;padding:0}}'+
     '</style></head><body><div class="bar"><button onclick="print()">طباعة</button></div>'+inner+'<script>addEventListener("load",function(){setTimeout(function(){print()},600)})<\/script></body></html>';
 }
+function receiptHtml(x){
+  var cur=esc(cfg().cur);
+  var rows=(x.lines||[]).map(function(l){
+    return '<tr><td style="padding:3px 2px;border-bottom:1px dotted #999">'+esc(l.name||'')+'</td><td style="padding:3px 2px;text-align:center;border-bottom:1px dotted #999">'+fmt(l.qty)+'</td><td style="padding:3px 2px;text-align:center;border-bottom:1px dotted #999">'+fmt(l.price)+'</td><td style="padding:3px 2px;text-align:left;border-bottom:1px dotted #999">'+fmt(num(l.qty)*num(l.price))+'</td></tr>';
+  }).join('');
+  var sub=(x.lines||[]).reduce(function(t,l){return t+num(l.qty)*num(l.price)},0);
+  return '<div style="width:302px;box-sizing:border-box;padding:12px;background:#fff;color:#000;font-family:Tahoma,Arial,sans-serif;direction:rtl;font-size:13px">'+
+    '<div style="text-align:center;font-weight:700;font-size:17px">لمسة للعطور</div>'+
+    '<div style="text-align:center;font-size:12px">فاتورة بيع رقم '+esc(x.no||'')+'</div>'+
+    '<div style="border-top:1px dashed #000;margin:8px 0"></div>'+
+    '<div style="font-size:12px">التاريخ: '+esc(x.date||'')+'</div>'+
+    (x.customer?'<div style="font-size:12px">العميل: '+esc(x.customer)+'</div>':'')+
+    '<div style="border-top:1px dashed #000;margin:8px 0"></div>'+
+    '<table style="width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed"><tr>'+
+    '<th style="text-align:right;padding:3px 2px;border-bottom:1px solid #000">الصنف</th><th style="padding:3px 2px;border-bottom:1px solid #000;width:44px">الكمية</th><th style="padding:3px 2px;border-bottom:1px solid #000;width:52px">السعر</th><th style="text-align:left;padding:3px 2px;border-bottom:1px solid #000;width:56px">الإجمالي</th></tr>'+rows+'</table>'+
+    '<div style="border-top:1px dashed #000;margin:8px 0"></div>'+
+    '<div style="display:flex;justify-content:space-between;font-size:12px"><span>المجموع</span><span>'+fmt(sub)+' '+cur+'</span></div>'+
+    (num(x.discount)?'<div style="display:flex;justify-content:space-between;font-size:12px"><span>الخصم</span><span>'+fmt(x.discount)+' '+cur+'</span></div>':'')+
+    '<div style="display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-top:4px"><span>الإجمالي</span><span>'+fmt(x.total)+' '+cur+'</span></div>'+
+    '<div style="border-top:1px dashed #000;margin:10px 0 6px"></div>'+
+    '<div style="text-align:center;font-size:12px">شكراً لزيارتكم</div></div>';
+}
+function receiptPng(x,cb){
+  var html=receiptHtml(x), W=302;
+  var m=document.createElement('div');m.style.cssText='position:fixed;left:-9999px;top:0';m.innerHTML=html;document.body.appendChild(m);
+  var H=Math.ceil(m.firstElementChild.getBoundingClientRect().height)||400;m.remove();
+  var xh=html.replace('<div style=','<div xmlns="http://www.w3.org/1999/xhtml" style=');
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'">'+xh+'</foreignObject></svg>';
+  var img=new Image();
+  img.onload=function(){var c=document.createElement('canvas');c.width=W*2;c.height=H*2;var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.scale(2,2);g.drawImage(img,0,0,W,H);c.toBlob(function(bl){cb(bl)},'image/png')};
+  img.onerror=function(){cb(null)};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+function downloadBlob(bl,name){var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},1000)}
 function shareInv(x){
-  var t=invText('sale',x),title='فاتورة بيع '+(x.no||'');
-  if(navigator.share){navigator.share({title:title,text:t}).catch(function(err){if(!err||err.name!=='AbortError')copyText(t)})}
-  else copyText(t);
+  receiptPng(x,function(bl){
+    if(!bl){copyText(invText('sale',x));toast('تعذّر إنشاء الصورة، اتنسخ النص');return}
+    var name='فاتورة-'+(x.no||'')+'.png', f=new File([bl],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      navigator.share({files:[f],title:'فاتورة بيع '+(x.no||'')}).catch(function(err){if(err&&err.name!=='AbortError')downloadBlob(bl,name)});
+    } else {downloadBlob(bl,name);toast('اتحمّلت صورة الفاتورة، ابعتها من الملفات')}
+  });
 }
 async function saveInv(){
   if(!curInv||!dlcap)return;

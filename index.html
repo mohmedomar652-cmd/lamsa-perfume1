@@ -620,7 +620,7 @@ function suggHTML(q,pre,i){
   var t=pnorm(String(q||'').trim());
   if(!t)return '';
   var list=S.items.filter(function(it){return matchItem(it,q)&&iLabel(it)!==String(q).trim()}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')}).slice(0,30);
-  return list.map(function(it){var pr=pre==='s'?'<span class="sgprice">'+fmt(sellPrice(it))+' '+esc(cfg().cur)+'</span>':'';return '<button type="button" class="sgbtn" data-pick="'+it.id+'" data-pi="'+i+'" data-pre="'+pre+'"><span class="sgname">'+esc(iLabel(it))+'</span>'+pr+'</button>'}).join('');
+  return list.map(function(it){var sav=it.recipe?avail(it):num(it.qty);var pr=pre==='s'?'<span class="sgprice">'+fmt(sellPrice(it))+' '+esc(cfg().cur)+' · متاح '+fmt(sav)+'</span>':'';return '<button type="button" class="sgbtn" data-pick="'+it.id+'" data-pi="'+i+'" data-pre="'+pre+'"><span class="sgname">'+esc(iLabel(it))+'</span>'+pr+'</button>'}).join('');
 }
 function openSale(ed){
   var L=ed?(ed.lines||[]).map(function(l){return {itemId:l.itemId||'',name:l.name||'',qty:String(l.qty),price:String(l.price)}}):[{itemId:'',name:'',qty:'1',price:''}];
@@ -643,7 +643,7 @@ function openSale(ed){
       L.forEach(function(l,i){
         var t=num(l.qty)*num(l.price);sub+=t;
         var e=$('#lt'+i);if(e)e.textContent=fmt(t);
-        var w=$('#lw'+i);if(w){var it=items.find(function(x){return x.id===l.itemId});w.textContent=it&&num(l.qty)>avail(it)?'المتاح '+fmt(avail(it))+' فقط':''}
+        var w=$('#lw'+i);if(w){var tn=pnorm(String(l.name||'').trim());var it=items.find(function(x){return x.id===l.itemId})||items.find(function(x){return iLabel(x)===String(l.name||'').trim()||pnorm(x.name||'')===tn});if(it){var av=it.recipe?avail(it):num(it.qty);w.textContent='متاح '+fmt(av)+(num(l.qty)>av?' · الكمية أكبر من المتاح':'')}else w.textContent=''}
       });
       $('#stot').textContent=money(Math.max(0,sub-num($('#sdisc').value)));
     }
@@ -950,7 +950,7 @@ function openFormulas(){
   var L=(S.recipes||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'','ar')});
   var rows=L.map(function(r){
     var c=formulaCalc(r);
-    return '<button class="row" data-rc="open" data-id="'+r.id+'"><span class="t">'+esc(r.name||'')+'</span><span class="a">'+money(c.finalCost)+'</span><span class="s">'+fmt(c.size)+' مل · زيت '+fmt(num(r.conc))+'%</span></button>';
+    return '<button class="row" data-rc="open" data-id="'+r.id+'"><span class="t">'+esc(r.name||'')+'</span><span class="a">'+money(c.finalSale)+'</span><span class="s">'+fmt(c.size)+' مل · زيت '+fmt(num(r.conc))+'% · تكلفة '+money(c.finalCost)+'</span></button>';
   }).join('');
   sheet('تركيبات العطور','<button class="btn primary big" data-rc="new">+ تركيبة جديدة</button>'+
     (L.length?'<div class="panel list">'+rows+'</div>':'<div class="panel empty"><p>لسه مفيش تركيبات. ابدأ بإضافة أول تركيبة.</p></div>'));
